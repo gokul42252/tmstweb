@@ -960,6 +960,7 @@ import "../../assets/styles/global.css";
                   id="pooja-sort-by"
                   class="px-2 py-1 rounded-lg border border-stone-300 text-xs text-stone-700 bg-white focus:outline-none"
                 >
+                  <option value="quick-asc">Position (1–15 First)</option>
                   <option value="code-asc">Code (Ascending)</option>
                   <option value="code-desc">Code (Descending)</option>
                   <option value="price-asc">Price (Low to High)</option>
@@ -970,12 +971,23 @@ import "../../assets/styles/global.css";
             </div>
           </section>
 
-          <!-- 4. Pooja Catalog Table -->
+          <!-- 4. Pooja Catalog Table (Inline Drag & Drop for Positions 1-15) -->
           <section class="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
+            <div class="px-4 py-2.5 bg-amber-50/70 border-b border-amber-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-900">
+              <div class="flex items-center gap-1.5">
+                <span>⚡</span>
+                <span><strong>Drag any row</strong> in the list to move it into positions <strong>1–15</strong>. Items after position 15 have no number. Syncs automatically to the billing app.</span>
+              </div>
+              <span id="quick-slots-status" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-200 text-amber-950">
+                Syncing...
+              </span>
+            </div>
             <div class="overflow-x-auto">
               <table id="poojas-table" class="w-full text-left text-xs text-stone-700">
                 <thead class="bg-stone-50 border-b border-stone-200 text-stone-600 font-bold uppercase tracking-wider text-[10px]">
                   <tr>
+                    <th class="p-3.5 text-center w-12" title="Drag row to reorder">Drag</th>
+                    <th class="p-3.5 text-center w-20">Pos (1–15)</th>
                     <th class="p-3.5 text-center w-16">Code</th>
                     <th class="p-3.5">Offering Name (വഴിപാടിന്റെ പേര്)</th>
                     <th class="p-3.5">Presiding Deity (പ്രതിഷ്ഠ)</th>
@@ -986,7 +998,7 @@ import "../../assets/styles/global.css";
                 </thead>
                 <tbody id="poojas-table-body" class="divide-y divide-stone-100">
                   <tr>
-                    <td colspan="6" class="p-8 text-center text-stone-400">
+                    <td colspan="8" class="p-8 text-center text-stone-400">
                       Loading poojas from Supabase...
                     </td>
                   </tr>
@@ -1111,6 +1123,19 @@ import "../../assets/styles/global.css";
                 />
               </div>
             </div>
+          </div>
+
+          <!-- Quick Number (1-15) -->
+          <div>
+            <label for="add-pooja-quick-number" class="block text-xs font-bold text-stone-700 mb-1">
+              Quick Offering Number (1–15)
+            </label>
+            <select
+              id="add-pooja-quick-number"
+              class="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs text-stone-900 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+            >
+              <option value="">None (Not in Quick 1–15)</option>
+            </select>
           </div>
 
           <!-- Active checkbox -->
@@ -1251,6 +1276,19 @@ import "../../assets/styles/global.css";
                 />
               </div>
             </div>
+          </div>
+
+          <!-- Quick Number (1-15) -->
+          <div>
+            <label for="edit-pooja-quick-number" class="block text-xs font-bold text-stone-700 mb-1">
+              Quick Offering Number (1–15)
+            </label>
+            <select
+              id="edit-pooja-quick-number"
+              class="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs text-stone-900 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+            >
+              <option value="">None (Not in Quick 1–15)</option>
+            </select>
           </div>
 
           <!-- Active checkbox -->
@@ -1500,6 +1538,7 @@ import "../../assets/styles/global.css";
         fetchPoojas,
         createPooja,
         updatePooja,
+        updateQuickNumbers,
         deletePooja,
         type Bill,
         type BillItem,
@@ -2748,6 +2787,12 @@ import "../../assets/styles/global.css";
         });
 
         filteredPoojas.sort((a, b) => {
+          if (sortBy === "quick-asc") {
+            const qa = a.quick_number && a.quick_number >= 1 && a.quick_number <= 15 ? a.quick_number : 999;
+            const qb = b.quick_number && b.quick_number >= 1 && b.quick_number <= 15 ? b.quick_number : 999;
+            if (qa !== qb) return qa - qb;
+            return (parseInt(a.code) || 0) - (parseInt(b.code) || 0);
+          }
           if (sortBy === "code-asc") return (parseInt(a.code) || 0) - (parseInt(b.code) || 0);
           if (sortBy === "code-desc") return (parseInt(b.code) || 0) - (parseInt(a.code) || 0);
           if (sortBy === "price-asc") return Number(a.price) - Number(b.price);
@@ -2779,13 +2824,80 @@ import "../../assets/styles/global.css";
         return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-stone-100 text-stone-700 border border-stone-200">🪔 ${deity}</span>`;
       }
 
+      function getOrderedPoojasForPositions(): Pooja[] {
+        return [...allPoojas].sort((a, b) => {
+          const qa = a.quick_number && a.quick_number >= 1 && a.quick_number <= 15 ? a.quick_number : 999;
+          const qb = b.quick_number && b.quick_number >= 1 && b.quick_number <= 15 ? b.quick_number : 999;
+          if (qa !== qb) return qa - qb;
+          return (parseInt(a.code) || 0) - (parseInt(b.code) || 0);
+        });
+      }
+
+      async function reorderPoojaPosition(draggedId: string, targetId: string) {
+        if (!draggedId || !targetId || draggedId === targetId) return;
+
+        const ordered = getOrderedPoojasForPositions();
+        const fromIdx = ordered.findIndex(p => p.id === draggedId);
+        const toIdx = ordered.findIndex(p => p.id === targetId);
+        if (fromIdx === -1 || toIdx === -1) return;
+
+        const [moved] = ordered.splice(fromIdx, 1);
+        ordered.splice(toIdx, 0, moved);
+
+        const updates: Array<{ id: string; quick_number: number | null }> = [];
+        ordered.forEach((p, idx) => {
+          const newQuick = idx < 15 ? idx + 1 : null;
+          const oldQuick = p.quick_number && p.quick_number >= 1 && p.quick_number <= 15 ? p.quick_number : null;
+          if (oldQuick !== newQuick) {
+            p.quick_number = newQuick;
+            updates.push({ id: p.id, quick_number: newQuick });
+          }
+        });
+
+        // Switch sort to Position (1-15 First) so the new order is visible immediately
+        if (poojaSortBy && poojaSortBy.value !== "quick-asc") {
+          poojaSortBy.value = "quick-asc";
+        }
+        applyPoojaFilters();
+
+        if (updates.length === 0) return;
+
+        const statusBadge = document.getElementById("quick-slots-status");
+        if (statusBadge) {
+          statusBadge.textContent = "Syncing...";
+          statusBadge.classList.remove("hidden");
+        }
+
+        const res = await updateQuickNumbers(updates);
+        if (statusBadge) statusBadge.classList.add("hidden");
+
+        if (res.success) {
+          const posLabel = toIdx < 15 ? `position #${toIdx + 1}` : "unnumbered list (after 15)";
+          showToast(`Moved '${moved.name_en}' to ${posLabel} (synced to billing app)`, "success");
+        } else {
+          showToast(res.error || "Failed to save positions. Ensure 'quick_number' column exists in Supabase.", "error");
+          await loadPoojasData();
+        }
+      }
+
+      function populateQuickNumberSelect(selectEl: HTMLSelectElement | null, currentPoojaId?: string) {
+        if (!selectEl) return;
+        let options = `<option value="">None (After 15 / No Position)</option>`;
+        for (let n = 1; n <= 15; n++) {
+          const holder = allPoojas.find(p => Number(p.quick_number) === n && p.id !== currentPoojaId);
+          const suffix = holder ? ` (currently: ${holder.name_en})` : " (Available)";
+          options += `<option value="${n}">#${n}${suffix}</option>`;
+        }
+        selectEl.innerHTML = options;
+      }
+
       function renderPoojasTable() {
         if (!poojasTableBody) return;
 
         if (filteredPoojas.length === 0) {
           poojasTableBody.innerHTML = `
             <tr>
-              <td colspan="6" class="p-8 text-center">
+              <td colspan="8" class="p-8 text-center">
                 <div class="max-w-sm mx-auto space-y-2 text-stone-500">
                   <span class="text-3xl block">🔍</span>
                   <p class="font-bold text-stone-800">No offerings match your search/filter.</p>
@@ -2797,9 +2909,28 @@ import "../../assets/styles/global.css";
           return;
         }
 
+        const isPositionSort = (poojaSortBy?.value || "quick-asc") === "quick-asc";
         let html = "";
-        filteredPoojas.forEach(p => {
+        let dividerInserted = false;
+
+        filteredPoojas.forEach((p, idx) => {
           const deityBadge = getDeityBadge(p.deity_name);
+          const qNum = p.quick_number && p.quick_number >= 1 && p.quick_number <= 15 ? p.quick_number : null;
+
+          if (isPositionSort && !dividerInserted && !qNum && idx >= 15) {
+            dividerInserted = true;
+            html += `
+              <tr class="bg-stone-100/90">
+                <td colspan="8" class="px-4 py-1.5 text-[10px] font-bold uppercase tracking-wider text-stone-500 text-center">
+                  — Items below position 15 (no quick number needed) —
+                </td>
+              </tr>
+            `;
+          }
+
+          const quickBadge = qNum
+            ? `<span class="inline-flex items-center justify-center w-7 h-7 rounded-lg text-xs font-mono font-black bg-amber-500 text-stone-950 shadow-2xs" title="Quick Position #${qNum}">${qNum}</span>`
+            : `<span class="text-stone-300 font-mono text-xs">—</span>`;
           const statusBtn = p.is_active
             ? `<button type="button" class="btn-toggle-active px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-300 transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-2xs" data-id="${p.id}" data-active="true" title="Click to Deactivate offering">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -2811,7 +2942,17 @@ import "../../assets/styles/global.css";
               </button>`;
 
           html += `
-            <tr class="hover:bg-amber-50/30 transition-colors group">
+            <tr class="pooja-draggable-row hover:bg-amber-50/30 transition-colors group cursor-grab active:cursor-grabbing ${qNum ? "bg-amber-50/20" : ""}" draggable="true" data-pooja-id="${p.id}">
+              <!-- Drag Handle -->
+              <td class="p-3.5 text-center text-stone-400 group-hover:text-amber-600 select-none" title="Drag to reorder position">
+                <span class="font-bold text-sm tracking-tighter">⋮⋮</span>
+              </td>
+
+              <!-- Position (1-15) -->
+              <td class="p-3.5 text-center">
+                ${quickBadge}
+              </td>
+
               <!-- Code -->
               <td class="p-3.5 text-center">
                 <span class="font-mono font-bold text-xs px-2 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200">
@@ -2873,6 +3014,52 @@ import "../../assets/styles/global.css";
       }
 
       function attachPoojaRowListeners() {
+        // Inline drag-and-drop row reordering for positions 1-15
+        let draggingPoojaId: string | null = null;
+        document.querySelectorAll(".pooja-draggable-row").forEach(row => {
+          row.addEventListener("dragstart", (e: Event) => {
+            const de = e as DragEvent;
+            const pid = row.getAttribute("data-pooja-id");
+            if (!pid || !de.dataTransfer) return;
+            draggingPoojaId = pid;
+            de.dataTransfer.effectAllowed = "move";
+            de.dataTransfer.setData("text/plain", pid);
+            row.classList.add("opacity-50", "bg-amber-50");
+          });
+
+          row.addEventListener("dragover", (e: Event) => {
+            e.preventDefault();
+            const de = e as DragEvent;
+            if (de.dataTransfer) de.dataTransfer.dropEffect = "move";
+            const targetId = row.getAttribute("data-pooja-id");
+            if (targetId && targetId !== draggingPoojaId) {
+              row.classList.add("border-t-2", "border-amber-500", "bg-amber-50/70");
+            }
+          });
+
+          row.addEventListener("dragleave", () => {
+            row.classList.remove("border-t-2", "border-amber-500", "bg-amber-50/70");
+          });
+
+          row.addEventListener("drop", async (e: Event) => {
+            e.preventDefault();
+            row.classList.remove("border-t-2", "border-amber-500", "bg-amber-50/70");
+            const de = e as DragEvent;
+            const draggedId = draggingPoojaId || de.dataTransfer?.getData("text/plain") || "";
+            const targetId = row.getAttribute("data-pooja-id") || "";
+            if (draggedId && targetId && draggedId !== targetId) {
+              await reorderPoojaPosition(draggedId, targetId);
+            }
+          });
+
+          row.addEventListener("dragend", () => {
+            draggingPoojaId = null;
+            document.querySelectorAll(".pooja-draggable-row").forEach(r => {
+              r.classList.remove("opacity-50", "bg-amber-50", "border-t-2", "border-amber-500", "bg-amber-50/70");
+            });
+          });
+        });
+
         // Toggle active status
         document.querySelectorAll(".btn-toggle-active").forEach(btn => {
           btn.addEventListener("click", async (e) => {
@@ -2927,6 +3114,7 @@ import "../../assets/styles/global.css";
         const nameMlInput = document.getElementById("add-pooja-name-ml") as HTMLInputElement;
         const deitySelect = document.getElementById("add-pooja-deity") as HTMLSelectElement;
         const priceInput = document.getElementById("add-pooja-price") as HTMLInputElement;
+        const quickSelect = document.getElementById("add-pooja-quick-number") as HTMLSelectElement;
         const activeInput = document.getElementById("add-pooja-active") as HTMLInputElement;
         const errDiv = document.getElementById("add-pooja-error");
 
@@ -2935,6 +3123,8 @@ import "../../assets/styles/global.css";
         if (nameMlInput) nameMlInput.value = "";
         if (deitySelect) deitySelect.value = "Shiva";
         if (priceInput) priceInput.value = "";
+        populateQuickNumberSelect(quickSelect);
+        if (quickSelect) quickSelect.value = "";
         if (activeInput) activeInput.checked = true;
         if (errDiv) errDiv.classList.add("hidden");
 
@@ -2952,6 +3142,7 @@ import "../../assets/styles/global.css";
         const nameMlInput = document.getElementById("edit-pooja-name-ml") as HTMLInputElement;
         const deitySelect = document.getElementById("edit-pooja-deity") as HTMLSelectElement;
         const priceInput = document.getElementById("edit-pooja-price") as HTMLInputElement;
+        const quickSelect = document.getElementById("edit-pooja-quick-number") as HTMLSelectElement;
         const activeInput = document.getElementById("edit-pooja-active") as HTMLInputElement;
         const errDiv = document.getElementById("edit-pooja-error");
 
@@ -2971,6 +3162,11 @@ import "../../assets/styles/global.css";
           if (!match) deitySelect.value = "General";
         }
         if (priceInput) priceInput.value = String(p.price);
+        populateQuickNumberSelect(quickSelect, p.id);
+        if (quickSelect) {
+          const qn = p.quick_number && p.quick_number >= 1 && p.quick_number <= 15 ? String(p.quick_number) : "";
+          quickSelect.value = qn;
+        }
         if (activeInput) activeInput.checked = p.is_active;
         if (errDiv) errDiv.classList.add("hidden");
 
@@ -3016,6 +3212,8 @@ import "../../assets/styles/global.css";
         const name_ml = (document.getElementById("add-pooja-name-ml") as HTMLInputElement).value.trim();
         const deity_name = (document.getElementById("add-pooja-deity") as HTMLSelectElement).value;
         const price = parseFloat((document.getElementById("add-pooja-price") as HTMLInputElement).value);
+        const quickRaw = (document.getElementById("add-pooja-quick-number") as HTMLSelectElement)?.value || "";
+        const quick_number = quickRaw ? parseInt(quickRaw, 10) : null;
         const is_active = (document.getElementById("add-pooja-active") as HTMLInputElement).checked;
 
         if (!code || !name_en || isNaN(price) || price <= 0) {
@@ -3040,7 +3238,14 @@ import "../../assets/styles/global.css";
           submitBtn.disabled = true;
         }
 
-        const res = await createPooja({ code, name_en, name_ml, deity_name, price, is_active });
+        if (quick_number) {
+          const prevHolder = allPoojas.find(p => Number(p.quick_number) === quick_number);
+          if (prevHolder) {
+            await updateQuickNumbers([{ id: prevHolder.id, quick_number: null }]);
+          }
+        }
+
+        const res = await createPooja({ code, name_en, name_ml, deity_name, price, is_active, quick_number });
         if (submitBtn) {
           submitBtn.innerHTML = "<span>💾</span><span>Save & Publish Pooja</span>";
           submitBtn.disabled = false;
@@ -3070,6 +3275,8 @@ import "../../assets/styles/global.css";
         const name_ml = (document.getElementById("edit-pooja-name-ml") as HTMLInputElement).value.trim();
         const deity_name = (document.getElementById("edit-pooja-deity") as HTMLSelectElement).value;
         const price = parseFloat((document.getElementById("edit-pooja-price") as HTMLInputElement).value);
+        const quickRaw = (document.getElementById("edit-pooja-quick-number") as HTMLSelectElement)?.value || "";
+        const quick_number = quickRaw ? parseInt(quickRaw, 10) : null;
         const is_active = (document.getElementById("edit-pooja-active") as HTMLInputElement).checked;
 
         if (!id || !code || !name_en || isNaN(price) || price <= 0) {
@@ -3094,7 +3301,14 @@ import "../../assets/styles/global.css";
           submitBtn.disabled = true;
         }
 
-        const res = await updatePooja(id, { code, name_en, name_ml, deity_name, price, is_active });
+        if (quick_number) {
+          const prevHolder = allPoojas.find(p => p.id !== id && Number(p.quick_number) === quick_number);
+          if (prevHolder) {
+            await updateQuickNumbers([{ id: prevHolder.id, quick_number: null }]);
+          }
+        }
+
+        const res = await updatePooja(id, { code, name_en, name_ml, deity_name, price, is_active, quick_number });
         if (submitBtn) {
           submitBtn.innerHTML = "<span>💾</span><span>Update Offering Details</span>";
           submitBtn.disabled = false;

@@ -58,6 +58,7 @@ export interface Pooja {
   deity_name: string;
   price: number;
   is_active: boolean;
+  quick_number?: number | null;
   updated_at?: string;
 }
 
@@ -137,9 +138,10 @@ export async function createPooja(newPooja: {
   deity_name: string;
   price: number;
   is_active?: boolean;
+  quick_number?: number | null;
 }): Promise<{ success: boolean; data?: Pooja; error?: string }> {
   try {
-    const payload = {
+    const payload: any = {
       id: crypto.randomUUID(),
       code: newPooja.code.trim(),
       name_en: newPooja.name_en.trim(),
@@ -147,6 +149,7 @@ export async function createPooja(newPooja: {
       deity_name: newPooja.deity_name.trim(),
       price: Number(newPooja.price),
       is_active: newPooja.is_active !== undefined ? newPooja.is_active : true,
+      quick_number: newPooja.quick_number && newPooja.quick_number >= 1 && newPooja.quick_number <= 15 ? newPooja.quick_number : null,
       updated_at: new Date().toISOString(),
     };
 
@@ -156,6 +159,28 @@ export async function createPooja(newPooja: {
   } catch (err: any) {
     console.error("createPooja error:", err);
     return { success: false, error: err?.message || "Failed to add pooja to database." };
+  }
+}
+
+export async function updateQuickNumbers(
+  assignments: Array<{ id: string; quick_number: number | null }>
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const now = new Date().toISOString();
+    const results = await Promise.all(
+      assignments.map((item) =>
+        supabase
+          .from("poojas")
+          .update({ quick_number: item.quick_number, updated_at: now })
+          .eq("id", item.id)
+      )
+    );
+    const failed = results.find((r) => r.error);
+    if (failed?.error) throw failed.error;
+    return { success: true };
+  } catch (err: any) {
+    console.error("updateQuickNumbers error:", err);
+    return { success: false, error: err?.message || "Failed to update quick offering numbers." };
   }
 }
 
