@@ -325,6 +325,16 @@ import "../../assets/styles/global.css";
                 <span>Pooja Catalog (പൂജാ ക്രമീകരണങ്ങൾ)</span>
                 <span id="nav-pooja-count-badge" class="ml-1 px-2 py-0.5 rounded-full text-[10px] font-mono bg-stone-950 text-amber-400 border border-stone-700">12</span>
               </button>
+
+              <button
+                id="tab-btn-debts"
+                type="button"
+                class="admin-tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all bg-stone-800 hover:bg-stone-700 text-stone-300 hover:text-white"
+              >
+                <span>💸</span>
+                <span>Debt List (ബാക്കി തുക)</span>
+                <span id="nav-debt-count-badge" class="ml-1 px-2 py-0.5 rounded-full text-[10px] font-mono bg-stone-950 text-rose-400 border border-stone-700">0</span>
+              </button>
             </div>
 
             <!-- Right: Tab contextual info / actions -->
@@ -1010,6 +1020,161 @@ import "../../assets/styles/global.css";
         </div>
         <!-- END OF TAB 2: POOJA & VAZHIPADU CATALOG -->
 
+        <!-- ===================================================================== -->
+        <!-- TAB 3: DEVOTEE DEBT / SHORT-PAYMENT LEDGER SECTION -->
+        <!-- ===================================================================== -->
+        <div id="tab-content-debts" class="space-y-6 hidden">
+
+          <!-- 1. Debt Management Banner -->
+          <section class="bg-gradient-to-r from-stone-900 via-stone-850 to-rose-950 rounded-2xl p-5 sm:p-6 text-white border border-stone-800 shadow-md">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div class="space-y-1">
+                <div class="flex items-center gap-2">
+                  <span class="text-2xl">💸</span>
+                  <h2 class="text-lg sm:text-xl font-serif font-black text-amber-400">
+                    Devotee Debt &amp; Short-Payment List (ബാക്കി തുക / കടം)
+                  </h2>
+                </div>
+                <p class="text-xs sm:text-sm text-stone-300 max-w-2xl font-light">
+                  Track pending short-payment balances synced from counter billing machines. Marking a debt as Paid here syncs back to the billing app.
+                </p>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2.5 flex-shrink-0">
+                <button
+                  id="btn-refresh-debts"
+                  type="button"
+                  title="Reload debt list from Supabase"
+                  class="px-3 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-700 text-amber-300 font-bold text-xs transition-colors flex items-center gap-1.5"
+                >
+                  <span id="refresh-debts-icon" class="inline-block transition-transform">🔄</span>
+                  <span>Refresh Debts</span>
+                </button>
+
+                <button
+                  id="btn-export-debts"
+                  type="button"
+                  title="Export debt list to Excel (.xlsx)"
+                  class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors flex items-center gap-1.5 shadow-sm"
+                >
+                  <span>📥</span>
+                  <span>Export Debts</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- 2. Debt KPI Stat Cards -->
+          <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="bg-white rounded-2xl p-4 border border-rose-200 shadow-sm flex items-center justify-between">
+              <div>
+                <p class="text-[11px] font-bold text-rose-700 uppercase tracking-wider">Pending Debts</p>
+                <p id="debt-kpi-pending-count" class="text-xl sm:text-2xl font-serif font-black text-rose-800 mt-0.5">0</p>
+                <p class="text-[10px] text-rose-500 mt-0.5">ബാക്കിയുള്ളവ</p>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center text-lg text-rose-700">
+                ⏳
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 border border-rose-200 shadow-sm flex items-center justify-between">
+              <div>
+                <p class="text-[11px] font-bold text-rose-700 uppercase tracking-wider">Pending Balance</p>
+                <p id="debt-kpi-pending-amount" class="text-xl sm:text-2xl font-serif font-black text-rose-800 mt-0.5 font-mono">₹0</p>
+                <p class="text-[10px] text-rose-500 mt-0.5">ലഭിക്കാനുള്ള തുക</p>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center text-lg text-rose-700">
+                💰
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 border border-emerald-200 shadow-sm flex items-center justify-between">
+              <div>
+                <p class="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">Settled / Paid</p>
+                <p id="debt-kpi-paid-count" class="text-xl sm:text-2xl font-serif font-black text-emerald-800 mt-0.5">0</p>
+                <p class="text-[10px] text-emerald-600 mt-0.5">തീർപ്പാക്കിയവ</p>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-lg text-emerald-700">
+                ✅
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 border border-emerald-200 shadow-sm flex items-center justify-between">
+              <div>
+                <p class="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">Total Collected</p>
+                <p id="debt-kpi-paid-amount" class="text-xl sm:text-2xl font-serif font-black text-emerald-800 mt-0.5 font-mono">₹0</p>
+                <p class="text-[10px] text-emerald-600 mt-0.5">തിരികെ ലഭിച്ചത്</p>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-lg text-emerald-700">
+                🧾
+              </div>
+            </div>
+          </section>
+
+          <!-- 3. Search & Filter Bar -->
+          <section class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+              <div class="sm:col-span-2">
+                <label for="debt-search-input" class="block text-[11px] font-bold text-stone-600 uppercase mb-1">
+                  Search Debts (തിരയുക)
+                </label>
+                <div class="relative">
+                  <input
+                    type="text"
+                    id="debt-search-input"
+                    placeholder="Search by bill number, devotee name, star, or staff..."
+                    class="w-full pl-9 pr-4 py-2 rounded-xl border border-stone-300 text-xs text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  />
+                  <span class="absolute left-3 top-2.5 text-stone-400 text-xs">🔍</span>
+                </div>
+              </div>
+
+              <div>
+                <label for="debt-status-filter" class="block text-[11px] font-bold text-stone-600 uppercase mb-1">
+                  Status Filter
+                </label>
+                <select
+                  id="debt-status-filter"
+                  class="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs text-stone-900 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                >
+                  <option value="ALL">All Debts (Pending First)</option>
+                  <option value="PENDING">🔴 Pending Only (ബാക്കിയുള്ളവ)</option>
+                  <option value="PAID">🟢 Paid / Settled Only (തീർപ്പാക്കിയവ)</option>
+                </select>
+              </div>
+            </div>
+          </section>
+
+          <!-- 4. Debt List Table -->
+          <section class="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table id="debts-table" class="w-full text-left text-xs text-stone-700">
+                <thead class="bg-stone-50 border-b border-stone-200 text-stone-600 font-bold uppercase tracking-wider text-[10px]">
+                  <tr>
+                    <th class="p-3.5">Bill #</th>
+                    <th class="p-3.5">Devotee &amp; Star (ഭക്തൻ / നക്ഷത്രം)</th>
+                    <th class="p-3.5 text-right">Bill Total</th>
+                    <th class="p-3.5 text-right">Paid</th>
+                    <th class="p-3.5 text-right">Balance Due</th>
+                    <th class="p-3.5 text-center">Status</th>
+                    <th class="p-3.5">Recorded By / Date</th>
+                    <th class="p-3.5 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="debts-table-body" class="divide-y divide-stone-100">
+                  <tr>
+                    <td colspan="8" class="p-8 text-center text-stone-400">
+                      Loading debt list from Supabase...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+        </div>
+        <!-- END OF TAB 3: DEVOTEE DEBT LEDGER -->
+
       </main>
 
       <!-- Footer for Admin Portal -->
@@ -1540,10 +1705,13 @@ import "../../assets/styles/global.css";
         updatePooja,
         updateQuickNumbers,
         deletePooja,
+        fetchDebts,
+        markDebtPaid,
         type Bill,
         type BillItem,
         type StaffUser,
-        type Pooja
+        type Pooja,
+        type TempleDebt
       } from "../../lib/supabaseClient";
       import { Chart, registerables } from "chart.js";
       import * as XLSX from "xlsx";
@@ -1560,8 +1728,12 @@ import "../../assets/styles/global.css";
       // Pooja Catalog State
       let allPoojas: Pooja[] = [];
       let filteredPoojas: Pooja[] = [];
-      let currentTab: "billing" | "poojas" = "billing";
+      let currentTab: "billing" | "poojas" | "debts" = "billing";
       let deletingPoojaTarget: Pooja | null = null;
+
+      // Debt Ledger State
+      let allDebts: TempleDebt[] = [];
+      let filteredDebts: TempleDebt[] = [];
 
       // Chart Instances
       let chartDaily: Chart | null = null;
@@ -1587,11 +1759,14 @@ import "../../assets/styles/global.css";
       // DOM Elements - Tab Navigation
       const tabBtnBilling = document.getElementById("tab-btn-billing");
       const tabBtnPoojas = document.getElementById("tab-btn-poojas");
+      const tabBtnDebts = document.getElementById("tab-btn-debts");
       const tabContentBilling = document.getElementById("tab-content-billing");
       const tabContentPoojas = document.getElementById("tab-content-poojas");
+      const tabContentDebts = document.getElementById("tab-content-debts");
       const billingNavActions = document.getElementById("billing-nav-actions");
       const poojaNavActions = document.getElementById("pooja-nav-actions");
       const navPoojaCountBadge = document.getElementById("nav-pooja-count-badge");
+      const navDebtCountBadge = document.getElementById("nav-debt-count-badge");
 
       // DOM Elements - Billing Filters & Table
       const filterDateFrom = document.getElementById("filter-date-from") as HTMLInputElement;
@@ -1680,6 +1855,7 @@ import "../../assets/styles/global.css";
 
         fetchBillsData();
         loadPoojasData();
+        loadDebtsData();
         setupRealtimeSubscription();
       }
 
@@ -2676,45 +2852,50 @@ import "../../assets/styles/global.css";
         }, 4000);
       }
 
-      function switchTab(tab: "billing" | "poojas") {
+      function switchTab(tab: "billing" | "poojas" | "debts") {
         currentTab = tab;
+
+        const tabs = [
+          { key: "billing", btn: tabBtnBilling, content: tabContentBilling },
+          { key: "poojas", btn: tabBtnPoojas, content: tabContentPoojas },
+          { key: "debts", btn: tabBtnDebts, content: tabContentDebts },
+        ];
+
+        tabs.forEach(t => {
+          if (t.key === tab) {
+            t.content?.classList.remove("hidden");
+            t.btn?.classList.add("bg-amber-500", "text-stone-950", "shadow-sm");
+            t.btn?.classList.remove("bg-stone-800", "text-stone-300");
+          } else {
+            t.content?.classList.add("hidden");
+            t.btn?.classList.add("bg-stone-800", "text-stone-300");
+            t.btn?.classList.remove("bg-amber-500", "text-stone-950", "shadow-sm");
+          }
+        });
+
         if (tab === "billing") {
-          tabContentBilling?.classList.remove("hidden");
-          tabContentPoojas?.classList.add("hidden");
-
-          tabBtnBilling?.classList.add("bg-amber-500", "text-stone-950", "shadow-sm");
-          tabBtnBilling?.classList.remove("bg-stone-800", "text-stone-300");
-
-          tabBtnPoojas?.classList.add("bg-stone-800", "text-stone-300");
-          tabBtnPoojas?.classList.remove("bg-amber-500", "text-stone-950", "shadow-sm");
-
           billingNavActions?.classList.remove("hidden");
           billingNavActions?.classList.add("flex");
           poojaNavActions?.classList.add("hidden");
           poojaNavActions?.classList.remove("flex");
         } else {
-          tabContentBilling?.classList.add("hidden");
-          tabContentPoojas?.classList.remove("hidden");
-
-          tabBtnPoojas?.classList.add("bg-amber-500", "text-stone-950", "shadow-sm");
-          tabBtnPoojas?.classList.remove("bg-stone-800", "text-stone-300");
-
-          tabBtnBilling?.classList.add("bg-stone-800", "text-stone-300");
-          tabBtnBilling?.classList.remove("bg-amber-500", "text-stone-950", "shadow-sm");
-
           billingNavActions?.classList.add("hidden");
           billingNavActions?.classList.remove("flex");
           poojaNavActions?.classList.remove("hidden");
           poojaNavActions?.classList.add("flex");
 
-          if (allPoojas.length === 0) {
+          if (tab === "poojas" && allPoojas.length === 0) {
             loadPoojasData();
+          }
+          if (tab === "debts" && allDebts.length === 0) {
+            loadDebtsData();
           }
         }
       }
 
       tabBtnBilling?.addEventListener("click", () => switchTab("billing"));
       tabBtnPoojas?.addEventListener("click", () => switchTab("poojas"));
+      tabBtnDebts?.addEventListener("click", () => switchTab("debts"));
 
       async function loadPoojasData() {
         const icon = document.getElementById("refresh-poojas-icon");
@@ -3413,6 +3594,202 @@ import "../../assets/styles/global.css";
         XLSX.utils.book_append_sheet(workbook, worksheet, "Pooja Rate List");
         XLSX.writeFile(workbook, `Thirumarady_Temple_Pooja_Catalog_${new Date().toISOString().split("T")[0]}.xlsx`);
         showToast("Pooja rate card exported to Excel.", "success");
+      });
+
+      // =========================================================================
+      // DEBT LIST (SHORT PAYMENTS) LOGIC
+      // =========================================================================
+      const debtSearchInput = document.getElementById("debt-search-input") as HTMLInputElement;
+      const debtStatusFilter = document.getElementById("debt-status-filter") as HTMLSelectElement;
+      const debtsTableBody = document.getElementById("debts-table-body");
+      const btnRefreshDebts = document.getElementById("btn-refresh-debts");
+      const btnExportDebts = document.getElementById("btn-export-debts");
+
+      async function loadDebtsData() {
+        const icon = document.getElementById("refresh-debts-icon");
+        if (icon) icon.classList.add("animate-spin");
+
+        const res = await fetchDebts();
+        if (icon) icon.classList.remove("animate-spin");
+
+        if (res.success && res.data) {
+          allDebts = res.data;
+          updateDebtStats();
+          applyDebtFilters();
+        } else {
+          if (debtsTableBody) {
+            debtsTableBody.innerHTML = `
+              <tr>
+                <td colspan="8" class="p-8 text-center text-rose-600 font-medium">
+                  ${res.error || "Failed to load debt list from Supabase."}
+                </td>
+              </tr>
+            `;
+          }
+        }
+      }
+
+      function updateDebtStats() {
+        const pending = allDebts.filter(d => (d.status || "").toUpperCase() === "PENDING");
+        const paid = allDebts.filter(d => (d.status || "").toUpperCase() === "PAID");
+
+        const pendingAmt = pending.reduce((sum, d) => sum + (Number(d.debt_amount) || 0), 0);
+        const paidAmt = paid.reduce((sum, d) => sum + (Number(d.debt_amount) || 0), 0);
+
+        const elPendingCount = document.getElementById("debt-kpi-pending-count");
+        const elPendingAmt = document.getElementById("debt-kpi-pending-amount");
+        const elPaidCount = document.getElementById("debt-kpi-paid-count");
+        const elPaidAmt = document.getElementById("debt-kpi-paid-amount");
+
+        if (elPendingCount) elPendingCount.textContent = String(pending.length);
+        if (elPendingAmt) elPendingAmt.textContent = `₹${pendingAmt.toFixed(0)}`;
+        if (elPaidCount) elPaidCount.textContent = String(paid.length);
+        if (elPaidAmt) elPaidAmt.textContent = `₹${paidAmt.toFixed(0)}`;
+        if (navDebtCountBadge) navDebtCountBadge.textContent = String(pending.length);
+      }
+
+      function applyDebtFilters() {
+        const term = (debtSearchInput?.value || "").toLowerCase().trim();
+        const statusVal = debtStatusFilter?.value || "ALL";
+
+        filteredDebts = allDebts.filter(d => {
+          if (statusVal !== "ALL" && (d.status || "").toUpperCase() !== statusVal) {
+            return false;
+          }
+          if (term) {
+            const matchBill = (d.bill_number || "").toLowerCase().includes(term);
+            const matchDev = (d.devotee_name || "").toLowerCase().includes(term);
+            const matchStar = (d.star_name || "").toLowerCase().includes(term);
+            const matchRec = (d.recorded_by || "").toLowerCase().includes(term);
+            if (!matchBill && !matchDev && !matchStar && !matchRec) return false;
+          }
+          return true;
+        });
+
+        // Sort PENDING first, then newest first
+        filteredDebts.sort((a, b) => {
+          const ap = (a.status || "").toUpperCase() === "PENDING" ? 0 : 1;
+          const bp = (b.status || "").toUpperCase() === "PENDING" ? 0 : 1;
+          if (ap !== bp) return ap - bp;
+          return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+        });
+
+        renderDebtsTable();
+      }
+
+      function renderDebtsTable() {
+        if (!debtsTableBody) return;
+
+        if (filteredDebts.length === 0) {
+          debtsTableBody.innerHTML = `
+            <tr>
+              <td colspan="8" class="p-8 text-center text-stone-400">
+                No debt records match your filter.
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        let html = "";
+        filteredDebts.forEach(d => {
+          const isPending = (d.status || "").toUpperCase() === "PENDING";
+          const createdStr = d.created_at
+            ? new Date(d.created_at).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
+            : "";
+          const paidStr = d.paid_at
+            ? new Date(d.paid_at).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
+            : "";
+
+          const statusBadge = isPending
+            ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-200">⏳ PENDING</span>`
+            : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">✅ PAID</span>`;
+
+          const actionCell = isPending
+            ? `<button
+                type="button"
+                class="btn-mark-debt-paid px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition-colors"
+                data-id="${d.id}"
+                data-bill="${d.bill_number}"
+              >
+                ✅ Mark Paid
+              </button>`
+            : `<span class="text-[11px] text-stone-400">${paidStr ? `Paid ${paidStr}` : "Settled"}</span>`;
+
+          html += `
+            <tr class="hover:bg-stone-50/80 transition-colors ${isPending ? "bg-rose-50/20" : ""}">
+              <td class="p-3.5 font-mono font-bold text-stone-900 whitespace-nowrap">${d.bill_number}</td>
+              <td class="p-3.5">
+                <div class="font-bold text-stone-900">${d.devotee_name}</div>
+                ${d.star_name ? `<div class="text-[11px] text-amber-800">${d.star_name}</div>` : ""}
+              </td>
+              <td class="p-3.5 text-right font-mono text-stone-700 whitespace-nowrap">₹${Number(d.bill_total).toFixed(2)}</td>
+              <td class="p-3.5 text-right font-mono text-emerald-700 whitespace-nowrap">₹${Number(d.paid_amount).toFixed(2)}</td>
+              <td class="p-3.5 text-right font-mono font-black ${isPending ? "text-rose-700" : "text-stone-500 line-through"} whitespace-nowrap">
+                ₹${Number(d.debt_amount).toFixed(2)}
+              </td>
+              <td class="p-3.5 text-center whitespace-nowrap">${statusBadge}</td>
+              <td class="p-3.5 text-[11px] text-stone-600">
+                <div class="font-semibold text-stone-800">${d.recorded_by || "Operator"}</div>
+                <div class="text-stone-400">${createdStr}</div>
+              </td>
+              <td class="p-3.5 text-right whitespace-nowrap">${actionCell}</td>
+            </tr>
+          `;
+        });
+
+        debtsTableBody.innerHTML = html;
+
+        debtsTableBody.querySelectorAll(".btn-mark-debt-paid").forEach(btn => {
+          btn.addEventListener("click", async (e) => {
+            const el = e.currentTarget as HTMLButtonElement;
+            const id = el.getAttribute("data-id");
+            const billNo = el.getAttribute("data-bill") || "";
+            if (!id) return;
+
+            if (!confirm(`Mark debt for Bill ${billNo} as PAID?`)) return;
+
+            el.disabled = true;
+            el.textContent = "⏳ Saving...";
+
+            const res = await markDebtPaid(id);
+            if (res.success) {
+              showToast(`Debt for Bill ${billNo} marked as PAID (synced to billing app).`, "success");
+              await loadDebtsData();
+            } else {
+              showToast(res.error || "Failed to update debt status.", "error");
+              el.disabled = false;
+              el.textContent = "✅ Mark Paid";
+            }
+          });
+        });
+      }
+
+      debtSearchInput?.addEventListener("input", applyDebtFilters);
+      debtStatusFilter?.addEventListener("change", applyDebtFilters);
+      btnRefreshDebts?.addEventListener("click", loadDebtsData);
+      btnExportDebts?.addEventListener("click", () => {
+        if (allDebts.length === 0) {
+          showToast("No debt records available to export.", "error");
+          return;
+        }
+        const exportData = filteredDebts.map(d => ({
+          "Bill Number": d.bill_number,
+          "Devotee Name": d.devotee_name,
+          "Star": d.star_name || "",
+          "Bill Total (INR)": d.bill_total,
+          "Paid Amount (INR)": d.paid_amount,
+          "Balance Due (INR)": d.debt_amount,
+          "Status": d.status,
+          "Recorded By": d.recorded_by,
+          "Created At": d.created_at ? new Date(d.created_at).toLocaleString("en-IN") : "",
+          "Paid At": d.paid_at ? new Date(d.paid_at).toLocaleString("en-IN") : ""
+        }));
+        const worksheet = XLSX.utils.json_to_sheet(exportData);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Temple Debts");
+        XLSX.writeFile(workbook, `Thirumarady_Temple_Debts_${new Date().toISOString().split("T")[0]}.xlsx`);
+        showToast("Debt list exported to Excel.", "success");
       });
 
     </script>

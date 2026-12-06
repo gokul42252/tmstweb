@@ -62,6 +62,21 @@ export interface Pooja {
   updated_at?: string;
 }
 
+export interface TempleDebt {
+  id: string;
+  bill_id: string;
+  bill_number: string;
+  devotee_name: string;
+  star_name: string;
+  bill_total: number;
+  paid_amount: number;
+  debt_amount: number;
+  status: "PENDING" | "PAID" | string;
+  created_at: string;
+  paid_at?: string | null;
+  recorded_by: string;
+}
+
 // Authentication helper: Verify credentials against staff_users in Supabase
 export async function authenticateStaff(username: string, passwordInput: string): Promise<{ success: boolean; user?: StaffUser; error?: string }> {
   try {
@@ -214,6 +229,42 @@ export async function deletePooja(id: string, permanent: boolean = false): Promi
   } catch (err: any) {
     console.error("deletePooja error:", err);
     return { success: false, error: err?.message || "Failed to remove pooja." };
+  }
+}
+
+// ============================================================================
+// TEMPLE DEBTS (SHORT PAYMENTS) OPERATIONS
+// ============================================================================
+
+export async function fetchDebts(): Promise<{ success: boolean; data?: TempleDebt[]; error?: string }> {
+  try {
+    const { data, error } = await supabase
+      .from("temple_debts")
+      .select("*")
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    return { success: true, data: (data as TempleDebt[]) || [] };
+  } catch (err: any) {
+    console.error("fetchDebts error:", err);
+    return { success: false, error: err?.message || "Failed to fetch temple debts from database." };
+  }
+}
+
+export async function markDebtPaid(id: string): Promise<{ success: boolean; data?: TempleDebt; error?: string }> {
+  try {
+    const { data, error } = await supabase
+      .from("temple_debts")
+      .update({
+        status: "PAID",
+        paid_at: new Date().toISOString(),
+      })
+      .eq("id", id)
+      .select();
+    if (error) throw error;
+    return { success: true, data: data?.[0] as TempleDebt };
+  } catch (err: any) {
+    console.error("markDebtPaid error:", err);
+    return { success: false, error: err?.message || "Failed to mark debt as paid." };
   }
 }
 
